@@ -2,3 +2,30 @@
 /toolchain/
 __pycache__/
 *.pyc
+
+# Private vendor firmware and device/session images (never redistribute).
+*.[Oo][Ss]3[Kk][Oo][Ss]
+*.[Oo][Ss]3[Kk][Aa][Pp][Pp]
+*.[Oo][Ss]3[Kk][Aa][Pp][Pp].bin
+*.rom
+*.bin
+*.img
+*.nvram
+/firmware/
+/roms/
+/nvram/
+/cfg/
+/snap/
+
+# Compiled output, toolchain archives, and disposable diagnostics.
+*.o
+*.elf
+*.a
+*.so
+*.map
+*.log
+*.tar
+*.tar.gz
+*.tar.xz
+*.tar.bz2
+# Curated README PNG/GIF assets and reviewed font fixtures remain tracked.
