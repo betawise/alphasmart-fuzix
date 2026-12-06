@@ -30,3 +30,13 @@ existing original-68000 ELF GCC 12.2 installation. MAME binaries and original
 firmware inputs remain external workspace dependencies, not repository assets.
 These results do not qualify physical installation, flash programming, battery
 behaviour or power-loss safety. Persistent storage is still read-only.
+
+## Published tiny-font capture — 2026-12-06
+
+`python3 docs/capture-neo-tiny.py`: PASS three native MAME states (tiny-font
+boot, editor, and native-key edits), exact independent LCD/text/cursor checks,
+three equal cursor-free RAM samples with API return/restoration, rendered/LCD
+parity and every screenshot pixel. Published PNG/GIF pixels round-trip exactly
+at 4x nearest-neighbour scale; all private flash remains unchanged. Only the
+requested documentation assets are retained. `make check` passes both ports
+after the documentation addition.

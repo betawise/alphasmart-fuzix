@@ -1,10 +1,12 @@
 # AlphaSmart FUZIX
 
-Experimental AS3000 and **2 MiB Neo** FUZIX ports. One integration repository
+> **EXPERIMENTAL:** emulator-tested research ports. Hardware installation is
+> unqualified, and persistent storage is currently read-only.
+
+AS3000 and **2 MiB Neo** FUZIX ports. One integration repository
 contains local platforms, patches, image tools and deterministic emulator tests.
 The upstream FUZIX submodule is pinned and stays unmodified. Neo2's extra flash
-is not assumed. These are emulator ports, not hardware installers; storage is
-currently read-only.
+is not assumed.
 
 ```sh
 git submodule update --init --recursive
@@ -20,6 +22,17 @@ MAME closes. For a raw MAME command, use either launcher with
 `--prepare-only NEW_DIRECTORY`. Image outputs are `build/as3000/flash.bin`
 and `build/neo/flash.bin`. The Neo file is 2 MiB; only the emulator session
 format adds 2 MiB of erased padding.
+
+![Experimental Neo FUZIX running the tiny-font console and editor in MAME](docs/images/neo-tiny.gif)
+
+*Experimental Neo port in MAME: 4×6 fixed-width font, 66 columns × 10 rows.
+The animation shows boot, the `ue` editor, and native-key editing. Actual LCD
+screenshots are enlarged exactly 4× without smoothing; selected states are
+held for readability. [Still image](docs/images/neo-tiny.png).*
+
+Regenerate these documentation captures with
+`python3 docs/capture-neo-tiny.py`. It checks exact LCD RAM, cursor behaviour,
+rendered pixels and screenshot pixels locally before publishing the assets.
 
 ## Dependencies
 
