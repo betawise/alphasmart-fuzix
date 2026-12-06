@@ -1,0 +1,96 @@
+From: AlphaSmart FUZIX maintainers
+Subject: [PATCH] Make 68000 kernel stack size configurable
+
+Use CONFIG_STACKSIZE from the platform in both C and assembly, retaining
+1024 as the default. Parameterize fork copies and saved exception frames
+as well as stack entry. The clear512 stride is unrelated and unchanged.
+
+diff --git a/Kernel/cpu-68000/cpu.h b/Kernel/cpu-68000/cpu.h
+--- a/Kernel/cpu-68000/cpu.h
++++ b/Kernel/cpu-68000/cpu.h
+@@ -53,7 +53,9 @@
+ 
+ #define BIG_ENDIAN
+ 
++#ifndef CONFIG_STACKSIZE
+ #define CONFIG_STACKSIZE	1024
++#endif
+ 
+ #define __packed		__attribute__((packed))
+ #define barrier()		asm volatile("":::"memory")
+diff --git a/Kernel/cpu-68000/kernel-68000.def b/Kernel/cpu-68000/kernel-68000.def
+--- a/Kernel/cpu-68000/kernel-68000.def
++++ b/Kernel/cpu-68000/kernel-68000.def
+@@ -24,7 +24,10 @@
+ #define U_DATA__U_CODEBASE	54
+ #define U_DATA__U_SIGVEC	58
+ 
+-#define UBLOCK_SIZE		1024
++#ifndef CONFIG_STACKSIZE
++#define CONFIG_STACKSIZE 1024
++#endif
++#define UBLOCK_SIZE CONFIG_STACKSIZE
+ 
+ #define P_TAB__P_STATUS_OFFSET	0
+ #define P_TAB__P_FLAGS_OFFSET	1
+diff --git a/Kernel/cpu-68000/lowlevel-68000.S b/Kernel/cpu-68000/lowlevel-68000.S
+--- a/Kernel/cpu-68000/lowlevel-68000.S
++++ b/Kernel/cpu-68000/lowlevel-68000.S
+@@ -484,7 +484,7 @@
+ 		bsr flush_icache
+ 
+ 		move.l 4(sp),a1			; go address
+-		lea.l 1024(a5),a7		; reset the supervisor stack
++		lea.l UBLOCK_SIZE(a5),a7		; reset the supervisor stack
+ 
+ 
+ 		move.w sr,d0			; Set the IRQ mask
+diff --git a/Kernel/lib/68000flat.S b/Kernel/lib/68000flat.S
+--- a/Kernel/lib/68000flat.S
++++ b/Kernel/lib/68000flat.S
+@@ -97,7 +97,7 @@
+ 	; FIXME: we don't need to copy the stack too!
+ 
+ 	move.l a5,a2
+-	move.w #255,d0
++	move.w #(UBLOCK_SIZE/4-1),d0
+ loop:
+ 	move.l (a2)+,(a1)+
+ 	dbra d0,loop
+@@ -126,7 +126,7 @@
+ 	;
+ 	; Now build a custom return frame for the child
+ 	;
+-	lea.l 1024(a2),a1	; End of stack
++	lea.l UBLOCK_SIZE(a2),a1	; End of stack
+ 	;
+ 	; Copy over the parent top of stack return info
+ 	;
+@@ -138,19 +138,20 @@
+ 	;   1014	A5		A5
+ 	;   1012			A5
+ 	;
++	lea.l UBLOCK_SIZE(a5),a0
+ 	tst.b cpu_has_trapvec
+ 	beq cpu_3word
+ 
+-	move.w 1022(a5),-(a1)	; Copy the vector
+-	move.l 1018(a5),-(a1)	; Copy the PC
+-	move.w 1016(a5),-(a1)	; Copy the Status
+-	move.l 1012(a5),-(a1)	; Copy the A5 save of the parent
++	move.w -2(a0),-(a1)	; Copy the vector
++	move.l -6(a0),-(a1)	; Copy the PC
++	move.w -8(a0),-(a1)	; Copy the Status
++	move.l -12(a0),-(a1)	; Copy the A5 save of the parent
+ 				; needed for PIC processes
+ 	bra pushret
+ cpu_3word:
+-	move.l 1020(a5),-(a1)	; Copy the PC
+-	move.w 1018(a5),-(a1)	; Copy the Status
+-	move.l 1014(a5),-(a1)	; Copy A5
++	move.l -4(a0),-(a1)	; Copy the PC
++	move.w -6(a0),-(a1)	; Copy the Status
++	move.l -10(a0),-(a1)	; Copy A5
+ pushret:
+ 	;
+ 	; Stack a return address

@@ -1,0 +1,3 @@
+[submodule "upstream/fuzix"]
+	path = upstream/fuzix
+	url = https://codeberg.org/EtchedPixels/FUZIX.git

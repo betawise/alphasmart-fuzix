@@ -1,0 +1,118 @@
+# AlphaSmart FUZIX
+
+Experimental AS3000 and **2 MiB Neo** FUZIX ports. One integration repository
+contains local platforms, patches, image tools and deterministic emulator tests.
+The upstream FUZIX submodule is pinned and stays unmodified. Neo2's extra flash
+is not assumed. These are emulator ports, not hardware installers; storage is
+currently read-only.
+
+```sh
+git submodule update --init --recursive
+make as3000
+make neo
+make check
+make launch-as3000
+make launch-neo FONT=tiny
+```
+
+Launches use new private flash/RAM/config media and discard the session when
+MAME closes. For a raw MAME command, use either launcher with
+`--prepare-only NEW_DIRECTORY`. Image outputs are `build/as3000/flash.bin`
+and `build/neo/flash.bin`. The Neo file is 2 MiB; only the emulator session
+format adds 2 MiB of erased padding.
+
+## Dependencies
+
+- Python 3.11+, GNU Make, host C/C++ tools and a shell supporting the upstream
+  build scripts.
+- An original-68000 `m68k-elf` GCC/binutils toolchain. Set `M68K_ELF_PREFIX`
+  to its complete prefix, for example `/opt/m68k/bin/m68k-elf-`. Otherwise the
+  scripts use the ignored `toolchain/install/bin/m68k-elf-` installation.
+  `src/toolchain.py` retains the pinned GCC 12.2 bootstrap recipe; it currently
+  also requires installed `m68k-linux-gnu` binutils. The AS3000 inspection/image
+  scripts use those binutils as well. Do not substitute Linux-target GCC for
+  the accepted ELF-target kernel compiler.
+- For acceptance: Pillow and the existing AlphaSmart MAME builds.
+- Private original firmware packages, supplied separately; they are not in Git.
+
+By default `ALPHASMART_WORKSPACE` is the parent of this repository. Set it to
+another workspace root if needed. Its expected external inputs are:
+
+```text
+Ghidra/Alphasmart 3000/SmartApplets/{SMALLOS3KROM,OS3KROM}.OS3KOS
+Ghidra/Alphasmart Neo/SmartApplets/{smallos3kneorom,os3kneorom}.os3kos
+mame-usb/asma3k
+mame/neodiag
+mame/roms/                 # AS3000 LCD character ROM
+```
+
+Original package hashes are checked during image construction. The local
+workspace reuses an existing installed compiler through an ignored symlink;
+clones should supply their own toolchain using the prefix above.
+
+## Source and patch layout
+
+```text
+upstream/fuzix/    clean submodule, commit 776bfc942c0ce3f5b86e4c48848d154a60ff1cb6
+platforms/as3000/  local AS3000 kernel platform
+platforms/neo/     local Neo kernel platform
+patches/series     ordered conventional patches against the pinned revision
+src/              shared/AS3000 build, image and launch tools
+neo/              Neo build, image, fonts and launch tools
+tests/as3000/     boot, recovery, userspace, editor and optional USB acceptance
+tests/neo/        boot/fonts/editor/recovery and local exact LCD/font readers
+build/            ignored source trees, binaries and images
+```
+
+`src/prepare.py` checks that the submodule is clean and at the expected commit,
+exports that commit into a temporary directory, checks/applies `patches/series`,
+and copies local platform files into it. Only successful preparation replaces
+`build/fuzix-as3000` or `build/fuzix-neo`. Source fingerprints retain build
+caches until platform or patch inputs change. The two targets have separate
+source and output trees; builds never modify the upstream submodule.
+
+The first patch makes 68000 kernel block sizing configurable. Each platform's
+**`stack-size.h` is the single definition of `CONFIG_STACKSIZE`**, included by
+both `config.h` (C) and `kernel.def` (assembly). `UBLOCK_SIZE` is derived from
+that macro. AS3000 selects 1024 bytes and Neo 2048 bytes. Fork copying, saved
+exception-frame offsets and supervisor stack initialization follow the same
+value. Compile-time ABI assertions check the resulting C block size.
+
+Upstream changes are explicit patches, not Python text substitutions. To update
+the dependency, change the submodule and preparation pin together, refresh the
+patches against that revision, and run both suites. There is no dependency on
+upstream accepting these ports.
+
+## Using the Neo console
+
+Use the standard FUZIX `mode` and `stty` commands:
+
+| Command | Console |
+| --- | --- |
+| `mode -s 0` | 44×8, 6×8 font |
+| `mode -s 1` | 52×9, 5×7 font |
+| `mode -s 2` | 66×10, 4×6 font |
+| `mode -s 3` | 22×4, doubled 6×8 font |
+
+`stty rows 10 cols 66` also selects its matching mode. Changes clear the
+console. `make launch-neo FONT=small` chooses the boot font. Open
+`ue /etc/demo` after selecting a mode; the editor reads current dimensions
+when it starts. Arrows move, Ctrl-Q quits, and Ctrl-W reports read-only storage.
+
+## Tests and documentation
+
+`make check` uses disposable media and bounded state predicates. Neo acceptance
+reads controller RAM/flags and uses exact local glyph/pixel comparisons; no
+screenshots or model inference act as the oracle. Its verified font fixture
+and reader dependencies are included in this repository. Captures and logs
+are removed by default; `tests/neo/check.py --output NEW_DIRECTORY` explicitly
+retains a diagnostic run. The optional AS3000 USB recovery test is selected
+with `tests/as3000/check.py --usb`.
+
+- [AS3000 details](docs/as3000.md) and [recovery contract](RECOVERY.md).
+- [Neo details and recovery](neo/README.md).
+- [Test fixture provenance](tests/neo/PROVENANCE.md).
+- [Licensing](LICENSE), with component notices retained; vendor firmware is a
+  private input and is not included in this repository.
+
+Migration acceptance is recorded in [VALIDATION.md](VALIDATION.md).

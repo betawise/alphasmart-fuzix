@@ -1,0 +1,4 @@
+#define DI_MASK $700
+#define EI_MASK $000
+
+#include "stack-size.h"
