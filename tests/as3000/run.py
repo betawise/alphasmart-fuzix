@@ -6,7 +6,8 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'src'))
 from project import BUILD
 from pathlib import Path
 import argparse, json, os, subprocess, shutil
-from image import BASE, WS, FIRMWARE, stock
+from project import BASE, WS
+from fixtures import AS_FIRMWARE as FIRMWARE, stock_as3000 as stock, as3000_flash as fixture
 
 def execute(case, out, usb_port=None):
     out.mkdir(parents=True,exist_ok=False)
@@ -14,7 +15,7 @@ def execute(case, out, usb_port=None):
     rom=out/'roms/asma3k';rom.mkdir(parents=True)
     for src,dst in [('SMALLOS3KROM.OS3KOS','smallos3krom.os3kos'),('OS3KROM.OS3KOS','os3krom.os3kos')]:
         shutil.copyfile(FIRMWARE/src,rom/dst)
-    f=bytearray((BUILD/'flash.bin').read_bytes())
+    f=fixture()
     if case=='missing-trailer': f[0xfff80:]=b'\xff'*128
     if case=='wrong-identity': f[0xfffc6]=ord('X')
     if case=='old-version': f[0xfffc4:0xfffc6]=b'\x03\x00'

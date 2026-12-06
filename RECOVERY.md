@@ -1,6 +1,6 @@
 # AS3000 3.01 SmallROM recovery contract
 
-Scope: the two original package hashes enforced in `src/image.py`, not every
+Scope: the two original package hashes enforced in `src/fixtures.py`, not every
 AS3000 revision. SmallROM SHA-256:
 `479adbe2f873da053046a749f95d2c86eeada23df442237a613b09e9780fd874`.
 System package SHA-256:
@@ -132,3 +132,12 @@ The maintained `src/inspect.py` prints the exact gates, strings, key encodings,
 dispatch mapping and package checks instead of retaining raw disassembly.
 Dynamic cases are run by `tests/as3000/run.py` and `tests/as3000/usb_recovery.py` using fresh
 private flash, RAM and configuration each time.
+
+## Public ROM versus private fixture
+
+The distributable AS3000 `fuzix.rom` starts at CPU `420000` and ends at `500000`;
+it omits `400000..420000`. The companion manifest specifies that preservation
+requirement and region checksums. The entry stubs, identity/version fields and
+experimental label at `4FFF80` are generated locally, without copying a vendor
+trailer. Private tests prepend the unchanged recovery prefix from the pinned
+fixtures. The artifact is not an OS3KOS updater package or a hardware installer.

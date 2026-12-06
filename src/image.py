@@ -1,22 +1,11 @@
 #!/usr/bin/env python3
-"""Construct private emulator flash only. Never programs a device."""
+"""Build a firmware-free replacement ROM; never programs a device."""
 from pathlib import Path
-import argparse, hashlib, json, subprocess, zlib
+import argparse, hashlib, json, subprocess, zlib, os
 from build import BASE, UP, run, BUILD
 
-from project import WS
-FIRMWARE=WS/'Ghidra/Alphasmart 3000/SmartApplets'
+from rom import write_rom
 
-def stock():
-    small=(FIRMWARE/'SMALLOS3KROM.OS3KOS').read_bytes()
-    system=(FIRMWARE/'OS3KROM.OS3KOS').read_bytes()
-    assert hashlib.sha256(small).hexdigest()=='479adbe2f873da053046a749f95d2c86eeada23df442237a613b09e9780fd874'
-    assert hashlib.sha256(system).hexdigest()=='732dca63399d883071ce41cc07ad352fa19c506b7b8c307ace16d5c53e6f8708'
-    f=bytearray(b'\xff'*0x100000)
-    f[:len(small)]=small
-    f[0x4000:0x7bf0]=system[0x40000:0x43bf0]
-    f[0xc0000:]=system[:0x40000]
-    return f
 
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('--shell',action='store_true');ap.add_argument('--root-only',action='store_true',help='build only the redistributable FUZIX filesystem; no vendor firmware');args=ap.parse_args()
@@ -52,27 +41,14 @@ def main():
         return
     kernel=(b/'kernel.bin').read_bytes()
     assert len(kernel)<=0x20000
-    run('m68k-linux-gnu-gcc','-m68000','-Os','-ffreestanding','-fno-pic','-fno-pie',
+    prefix=os.environ.get('M68K_ELF_PREFIX',str(BASE/'toolchain/install/bin/m68k-elf-'))
+    run(prefix+'gcc','-m68000','-Os','-ffreestanding','-fno-pic','-fno-pie',
         '-fno-stack-protector','-fno-builtin','-nostdlib','-c',
         '-DKERNEL_SIZE='+str(len(kernel)),'-DKERNEL_CRC='+str(zlib.crc32(kernel))+'UL',
         BASE/'src/validator.c','-o',b/'validator.o')
-    run('m68k-linux-gnu-ld','-Ttext=0x4e0000','-e','validate_kernel',b/'validator.o','-o',b/'validator.elf')
-    run('m68k-linux-gnu-objcopy','-O','binary','-j','.text',b/'validator.elf',b/'validator.bin')
-    f=stock()
-    f[0x20000:]=b'\xff'*0xe0000
-    f[0x20000:0x20000+len(kernel)]=kernel
-    f[0x40000:0xe0000]=fs.read_bytes()
-    validator=(b/'validator.bin').read_bytes()
-    f[0xe0000:0xe0000+len(validator)]=validator
-    system=(FIRMWARE/'OS3KROM.OS3KOS').read_bytes()
-    f[0xfff80:]=system[0x3ff80:0x40000]
-    f[0xfff80:0xfff92]=bytes.fromhex('4ef900420000'+'4e71'*6)
-    f[0xfff92:0xfff98]=bytes.fromhex('4ef900420000')
-    # Main entry masks interrupts, resets SP in crt0; validator returns D0.B.
-    f[0xfff98:0xfffa2]=bytes.fromhex('4ef9004200004e714e71')
-    f[0xfffa2:0xfffa8]=bytes.fromhex('4ef9004e0000')
-    assert f[:0x20000]==stock()[:0x20000]
-    (b/'flash.bin').write_bytes(f)
-    print('FLASH layout: first 128KiB preserved; kernel 128KiB; root 640KiB; trailer/validator 128KiB')
+    run(prefix+'ld','-Ttext=0x4e0000','-e','validate_kernel',b/'validator.o','-o',b/'validator.elf')
+    run(prefix+'objcopy','-O','binary','-j','.text',b/'validator.elf',b/'validator.bin')
+    entry=next(int(line.split()[0],16) for line in subprocess.check_output([prefix+'nm',str(b/'validator.elf')],text=True).splitlines() if line.endswith(' validate_kernel'))
+    write_rom(b,'as3000',kernel,fs.read_bytes(),(b/'validator.bin').read_bytes(),entry)
 
 if __name__=='__main__': main()

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Recheck recovery facts from original binaries; no retained disassembly."""
 import subprocess
-from image import FIRMWARE, stock
+from fixtures import AS_FIRMWARE as FIRMWARE, stock_as3000 as stock
 
 def main():
     stock()  # Enforce both original package hashes.

@@ -49,7 +49,7 @@ jobs:
           toolchain/install/bin/m68k-elf-gcc -m68000 --version
 
   build:
-    name: ${{ matrix.target }} kernel and root filesystem
+    name: ${{ matrix.target }} ROM and root filesystem
     needs: toolchain
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -80,11 +80,11 @@ jobs:
           fail-on-cache-miss: true
       - name: Check C/assembly stack settings and patch isolation
         run: python3 tests/check-layout.py
-      - name: Build without private firmware inputs
+      - name: Build and verify firmware-free ROM
         env:
           ALPHASMART_WORKSPACE: ${{ runner.temp }}/empty-alphasmart-workspace
-          TARGET: ${{ matrix.target }}
-        run: python3 src/ci-build.py "$TARGET"
+          BUILD_TARGET: ${{ matrix.target }}
+        run: python3 src/ci-build.py "$BUILD_TARGET"
       - name: Check upstream remains pristine
         run: test -z "$(git -C upstream/fuzix status --porcelain)"
       - uses: actions/upload-artifact@v4

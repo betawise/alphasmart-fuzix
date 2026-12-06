@@ -8,7 +8,7 @@ def build_image(font='medium'):
     for folder in [BASE/name for name in ['src','neo','platforms','patches','tests']]:
         for p in sorted(folder.rglob('*')):
             if p.is_file() and '__pycache__' not in p.parts:digest.update(p.read_bytes())
-    source=digest.hexdigest();marker=OUT/'interactive.ready';flash=OUT/'flash.bin'
+    source=digest.hexdigest();marker=OUT/'interactive.ready';flash=OUT/'fuzix.rom'
     if marker.exists() and flash.exists():
         if json.loads(marker.read_text())==dict(source=source,font=font,image=hashlib.sha256(flash.read_bytes()).hexdigest()):return
     for name,args in [('build.py',[]),('userspace.py',[]),('image.py',['--font',font])]:
@@ -20,9 +20,8 @@ def prepare(out,case='boot'):
     out.mkdir(parents=True,exist_ok=False)
     nv=out/'nvram/asneo';nv.mkdir(parents=True);rom=out/'roms/asneo';rom.mkdir(parents=True)
     for name in ['smallos3kneorom.os3kos','os3kneorom.os3kos']:shutil.copyfile(FW/name,rom/name)
-    from image import stock
-    f=bytearray((OUT/'flash.bin').read_bytes());assert len(f)==0x200000
-    assert f[:0x20000]==stock()[:0x20000]
+    from fixtures import neo_flash
+    f=neo_flash();assert len(f)==0x200000
     if case=='bad-kernel':f[0x21000]^=1
     if case=='bad-config':f[0x7ff04]^=1
     if case=='missing-primary':f[0x4ff80:0x50000]=b'\xff'*128

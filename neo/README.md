@@ -110,10 +110,17 @@ keys and observes the real password scanner and updater polling loop. It does
 not inject firmware returns, patch the CPU entry, or send flash-write commands.
 USB recovery enumeration/transfer is not qualified by this Neo port's tests.
 
-Original fixtures are segmented update packages, not physical full-chip dumps.
+The public `build/neo/fuzix.rom` is a 1,920 KiB replacement-region image for
+`420000..600000`; its `rom.json` records bounds, target and hashes. It contains
+no vendor prefix. The three admission records are generated locally from the
+protocol constants, including our own jump stubs and experimental label. No
+vendor package is needed to build the ROM. It boots via the preserved SmallROM;
+it is not a whole-chip image or a vendor updater package.
+
+Original emulator fixtures are segmented update packages, not physical full-chip dumps.
 The first 128 KiB is compared byte-for-byte with the assembled stock fixture.
 The emulator currently exposes a 4 MiB aperture: the launcher pads the port's
-2 MiB image with erased bytes solely for that emulator file format, and tests
+private 2 MiB prefix-plus-ROM fixture with erased bytes solely for that emulator file format, and tests
 require all 4 MiB to remain unchanged. No allocation depends on the upper half.
 
 ## Reproduction and evidence
@@ -128,7 +135,7 @@ Kernel builds use the installed original-68000 ELF toolchain, not Linux ABI GCC.
 The pinned upstream checkout receives only the recorded `patches/series` core
 adaptation and the separate platform copy.
 
-Firmware inputs under `Ghidra/Alphasmart Neo/SmartApplets`:
+Emulator-only firmware inputs under `Ghidra/Alphasmart Neo/SmartApplets`:
 
 - `smallos3kneorom.os3kos`: SHA256 `6402c40878ba28747642ce474361b1596555b2a1f137db79c7ea8bb5b35a9523`.
 - `os3kneorom.os3kos`: SHA256 `32fe55bb50c1b58326bd303f14973b8402ddf8bf6662b210e4d5e9f931c7e6c0`.

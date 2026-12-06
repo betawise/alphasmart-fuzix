@@ -3,7 +3,8 @@
 from project import BUILD
 import argparse, hashlib, json, shlex, shutil, subprocess, sys, tempfile
 from pathlib import Path
-from image import BASE, WS, FIRMWARE
+from project import BASE, WS
+from fixtures import AS_FIRMWARE as FIRMWARE, as3000_flash as fixture
 
 def build_image():
     b=BUILD;b.mkdir(parents=True,exist_ok=True)
@@ -12,10 +13,10 @@ def build_image():
         if p.is_file() and '__pycache__' not in p.parts:source_hash.update(p.read_bytes())
     source_hash=source_hash.hexdigest()
     marker=b/'interactive-image.ready'
-    if marker.exists() and (b/'flash.bin').exists():
+    if marker.exists() and (b/'fuzix.rom').exists():
         try:
             old=json.loads(marker.read_text())
-            if old=={'source':source_hash,'image':hashlib.sha256((b/'flash.bin').read_bytes()).hexdigest()}:return
+            if old=={'source':source_hash,'image':hashlib.sha256((b/'fuzix.rom').read_bytes()).hexdigest()}:return
         except ValueError:pass
     from prepare import prepare as prepare_source
     prepare_source('as3000')
@@ -27,7 +28,7 @@ def build_image():
         if result.returncode:
             sys.stderr.write(result.stdout+result.stderr)
             raise RuntimeError('image build failed')
-    marker.write_text(json.dumps({'source':source_hash,'image':hashlib.sha256((b/'flash.bin').read_bytes()).hexdigest()}))
+    marker.write_text(json.dumps({'source':source_hash,'image':hashlib.sha256((b/'fuzix.rom').read_bytes()).hexdigest()}))
 
 def prepare(out):
     out.mkdir(parents=True,exist_ok=False)
@@ -36,7 +37,7 @@ def prepare(out):
     for source,dest in [('SMALLOS3KROM.OS3KOS','smallos3krom.os3kos'),
                         ('OS3KROM.OS3KOS','os3krom.os3kos')]:
         shutil.copyfile(FIRMWARE/source,rom/dest)
-    flash=bytearray((BUILD/'flash.bin').read_bytes())
+    flash=fixture()
     assert len(flash)==0x100000
     flash[0::2],flash[1::2]=flash[1::2],flash[0::2]
     (nv/'flash').write_bytes(flash)

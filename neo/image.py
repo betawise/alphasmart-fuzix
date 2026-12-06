@@ -1,20 +1,9 @@
 #!/usr/bin/env python3
-"""Assemble a 2 MiB Neo image with unchanged SmallROM and vendor ABI stubs."""
+"""Build the Neo replacement ROM with generated SmallROM compatibility stubs."""
 import argparse,hashlib,struct,subprocess,zlib
 from common import *
+from rom import write_rom
 
-def stock():
-    small=(FW/'smallos3kneorom.os3kos').read_bytes();system=(FW/'os3kneorom.os3kos').read_bytes()
-    assert hashlib.sha256(small).hexdigest()=='6402c40878ba28747642ce474361b1596555b2a1f137db79c7ea8bb5b35a9523'
-    assert hashlib.sha256(system).hexdigest()=='32fe55bb50c1b58326bd303f14973b8402ddf8bf6662b210e4d5e9f931c7e6c0'
-    f=bytearray(b'\xff'*0x200000);f[:len(small)]=small;src=0
-    for pos in range(0x50,0x70,8):
-        addr,size=struct.unpack_from('>II',system,pos)
-        if not addr and not size:break
-        size=(size+1023)&~1023;off=addr-0x400000
-        assert 0<=off<=len(f)-size and src+size<=len(system)
-        f[off:off+size]=system[src:src+size];src+=size
-    return f
 
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('--font',choices=MODES,default='medium');ap.add_argument('--root-only',action='store_true',help='build only the redistributable FUZIX filesystem; no vendor firmware');a=ap.parse_args()
@@ -58,18 +47,6 @@ ok=crc((void*)0x420000,KERNEL_SIZE)==KERNEL_CRC && crc((void*)0x47ff00,16)==CONF
     run(PREFIX+'ld','-Ttext=0x5e0000','-e','validate_entry',OUT/'validator-entry.o',OUT/'validator.o','-o',OUT/'validator.elf')
     run(PREFIX+'objcopy','-O','binary','-j','.text',OUT/'validator.elf',OUT/'validator.bin')
     validator_entry=next(int(line.split()[0],16) for line in subprocess.check_output([PREFIX+'nm',str(OUT/'validator.elf')],text=True).splitlines() if line.endswith(' validate_entry'))
-    original=stock();f=original[:0x20000]+bytearray(b'\xff'*0x1e0000)
-    f[0x20000:0x20000+len(kernel)]=kernel;f[0x80000:0x1e0000]=fs.read_bytes()
-    v=(OUT/'validator.bin').read_bytes();assert len(v)<0x10000
-    f[0x1e0000:0x1e0000+len(v)]=v;f[0x7ff00:0x7ff10]=config
-    # These locations are literal JSR targets inside immutable vendor SmallROM.
-    # The code behind each JMP is ours and has an ordinary linked address.
-    for addr in [0x44ff80,0x46ff80,0x5fff80]:
-        off=addr-0x400000;t=bytearray(original[0x6ff80:0x70000])
-        for pos,target in [(0,0x420000),(0x12,0x420000),(0x18,0x420000),(0x22,validator_entry)]:
-            t[pos:pos+6]=b'\x4e\xf9'+struct.pack('>I',target)
-        f[off:off+128]=t
-    assert len(f)==0x200000 and f[:0x20000]==original[:0x20000]
-    (OUT/'flash.bin').write_bytes(f)
-    print('Neo 2 MiB image; font',a.font,'; first 128 KiB unchanged')
+    write_rom(OUT,'neo',kernel,fs.read_bytes(),(OUT/'validator.bin').read_bytes(),validator_entry,config)
+
 if __name__=='__main__':main()

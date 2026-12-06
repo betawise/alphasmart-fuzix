@@ -7,6 +7,7 @@ as3000:
 neo:
 	$(PYTHON) neo/launch.py --build-only --font $(FONT)
 check: check-layout check-as3000 check-neo
+	$(PYTHON) tests/check-rom.py all
 check-as3000:
 	$(PYTHON) tests/as3000/check.py
 check-neo:

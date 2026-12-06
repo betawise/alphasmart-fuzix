@@ -19,9 +19,33 @@ make launch-neo FONT=tiny
 
 Launches use new private flash/RAM/config media and discard the session when
 MAME closes. For a raw MAME command, use either launcher with
-`--prepare-only NEW_DIRECTORY`. Image outputs are `build/as3000/flash.bin`
-and `build/neo/flash.bin`. The Neo file is 2 MiB; only the emulator session
-format adds 2 MiB of erased padding.
+`--prepare-only NEW_DIRECTORY`. Builds need no vendor binaries and produce
+`build/as3000/fuzix.rom` or `build/neo/fuzix.rom`, with a matching `rom.json`.
+Only launches and emulator acceptance require the separately supplied packages.
+
+## Distributable ROM format
+
+The ROM contains our kernel, root filesystem, CRC validator and locally
+generated SmallROM compatibility records. **It excludes the first 128 KiB**,
+which must remain unchanged on the device, including its existing SmallROM.
+No compatibility record or executable code is copied from a vendor template.
+
+| Target | ROM load address | End (exclusive) | ROM length |
+| --- | --- | --- | --- |
+| AS3000 | `0x420000` | `0x500000` | 896 KiB |
+| Neo (2 MiB flash) | `0x420000` | `0x600000` | 1,920 KiB |
+
+`rom.json` identifies the target, CPU byte addresses, preserved range,
+individual regions and SHA256 checksums. Bytes are **CPU big-endian order**,
+not AS3000 emulator byte-swapped order. The ROM boots through the existing
+SmallROM. It is a replacement-region image, **not a whole-chip image or a
+vendor updater package**; no hardware-qualified installer is provided.
+Do not erase or overwrite `0x400000..0x420000` when applying it.
+
+For tests, the launcher composes that exact ROM with a privately supplied
+recovery prefix in a new temporary session. Complete flash fixtures are never
+part of the published artifact. The Neo emulator's 4 MiB aperture additionally
+uses erased padding outside the 2 MiB target.
 
 ![Experimental Neo FUZIX running the tiny-font console and editor in MAME](docs/images/neo-tiny.gif)
 
@@ -45,11 +69,12 @@ rendered pixels and screenshot pixels locally before publishing the assets.
   also requires installed `m68k-linux-gnu` binutils. The AS3000 inspection/image
   scripts use those binutils as well. Do not substitute Linux-target GCC for
   the accepted ELF-target kernel compiler.
-- For acceptance: Pillow and the existing AlphaSmart MAME builds.
-- Private original firmware packages, supplied separately; they are not in Git.
+- For emulator acceptance only: Pillow, the existing AlphaSmart MAME builds,
+  and private original firmware packages supplied separately. They are not
+  needed to build or distribute the ROM and are not in Git.
 
 By default `ALPHASMART_WORKSPACE` is the parent of this repository. Set it to
-another workspace root if needed. Its expected external inputs are:
+another workspace root if needed. Its expected external inputs for emulator launches/tests are:
 
 ```text
 Ghidra/Alphasmart 3000/SmartApplets/{SMALLOS3KROM,OS3KROM}.OS3KOS
@@ -59,7 +84,8 @@ mame/neodiag
 mame/roms/                 # AS3000 LCD character ROM
 ```
 
-Original package hashes are checked during image construction. The local
+Original package hashes are checked only when constructing private emulator
+fixtures; public ROM construction does not open those packages. The local
 workspace reuses an existing installed compiler through an ignored symlink;
 clones should supply their own toolchain using the prefix above.
 
@@ -138,14 +164,16 @@ checksum-verified GCC 12.2 original-68000 ELF compiler once, caches it, then
 builds AS3000 and Neo independently. The pinned FUZIX commit is fetched from
 its archived GitHub mirror in CI; the submodule's canonical URL is unchanged.
 
-Each downloadable **experimental** artifact contains the kernel, ELF/linker
-information, a checked FUZIX root filesystem, checksums, licenses and the exact
-public source archives. It contains **no AlphaSmart vendor firmware** and is
-**not a bootable full-flash image**. Artifacts expire after 14 days. Toolchains
+Each downloadable **experimental** artifact contains `fuzix.rom`, `rom.json`,
+the separate kernel/root filesystem, ELF/linker information, checksums,
+licenses and the exact public source archives. It contains **no AlphaSmart
+vendor firmware**. The ROM boots with the preserved device SmallROM, using
+the address range above. Artifacts expire after 14 days. Toolchains
 are cached for building, not uploaded as release artifacts or checked into Git.
 
-CI checks patch isolation, C/assembly stack settings, compilation and root
-filesystem construction/extraction. The emulator acceptance suites still run
+CI checks patch isolation, C/assembly stack settings, compilation, root
+filesystem construction/extraction, ROM boundaries, generated admission records
+and prefix preservation with synthetic data. The emulator acceptance suites still run
 locally with separately supplied firmware and MAME; a green Actions build does
 not establish runtime or hardware qualification. No firmware secrets are needed.
 

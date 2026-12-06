@@ -48,3 +48,23 @@ root filesystems with `ALPHASMART_WORKSPACE` pointing to an empty directory.
 The artifact staging list excludes flash images, vendor firmware, sessions and
 toolchains. CI runs only build/layout/filesystem checks; full `make check`
 continues to pass locally with separately supplied firmware and MAME.
+
+## Distributable ROM artifacts — 2026-12-06
+
+Both default image builders now produce `fuzix.rom` plus `rom.json` without
+opening vendor packages. AS3000 covers `420000..500000` (917,504 bytes); Neo
+covers `420000..600000` (1,966,080 bytes). Compatibility records are generated
+locally. Private fixtures prepend the unchanged 128 KiB recovery prefix to
+that exact public payload only when starting an emulator session.
+
+PASS `make check` with the new records, including all AS3000 boot/recovery/
+shell/editor checks and Neo's 50 LCD/cursor states, font boot options and
+recovery cases. `tests/check-rom.py` independently checks address bounds,
+record opcodes/identity/version, payload region hashes, erased gaps, exact
+synthetic-prefix preservation, corrupt-ROM rejection and wrong-target
+rejection. The AS3000 launcher and native SmallROM USB handshake also pass.
+
+Both `src/ci-build.py` targets pass with an empty `ALPHASMART_WORKSPACE`.
+Artifact ROM hashes match both manifests; the staging allowlist excludes any
+complete flash fixture and all vendor prefix bytes. The ROM is not a whole-
+chip image, a vendor updater package, or a hardware-qualified installer.

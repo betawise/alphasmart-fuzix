@@ -6,7 +6,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'src'))
 import asyncio, importlib.util, socket, tempfile
 from pathlib import Path
 from run import execute
-from image import WS
+from project import WS
 
 spec=importlib.util.spec_from_file_location('as3000_usb_bridge',WS/'mame-usb/scripts/alphasmart/usbip.py')
 bridge=importlib.util.module_from_spec(spec);spec.loader.exec_module(bridge)
