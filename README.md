@@ -129,3 +129,29 @@ with `tests/as3000/check.py --usb`.
   private input and is not included in this repository.
 
 Migration acceptance is recorded in [VALIDATION.md](VALIDATION.md).
+
+## GitHub Actions builds
+
+[Experimental builds](https://github.com/betawise/alphasmart-fuzix/actions/workflows/build.yml)
+runs on pushes to `master`, pull requests, and manual dispatch. It builds a
+checksum-verified GCC 12.2 original-68000 ELF compiler once, caches it, then
+builds AS3000 and Neo independently. The pinned FUZIX commit is fetched from
+its archived GitHub mirror in CI; the submodule's canonical URL is unchanged.
+
+Each downloadable **experimental** artifact contains the kernel, ELF/linker
+information, a checked FUZIX root filesystem, checksums, licenses and the exact
+public source archives. It contains **no AlphaSmart vendor firmware** and is
+**not a bootable full-flash image**. Artifacts expire after 14 days. Toolchains
+are cached for building, not uploaded as release artifacts or checked into Git.
+
+CI checks patch isolation, C/assembly stack settings, compilation and root
+filesystem construction/extraction. The emulator acceptance suites still run
+locally with separately supplied firmware and MAME; a green Actions build does
+not establish runtime or hardware qualification. No firmware secrets are needed.
+
+To reproduce the firmware-free build locally:
+
+```sh
+python3 src/ci-build.py as3000
+python3 src/ci-build.py neo
+```

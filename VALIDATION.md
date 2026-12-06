@@ -40,3 +40,11 @@ parity and every screenshot pixel. Published PNG/GIF pixels round-trip exactly
 at 4x nearest-neighbour scale; all private flash remains unchanged. Only the
 requested documentation assets are retained. `make check` passes both ports
 after the documentation addition.
+
+## Firmware-free CI build — 2026-12-06
+
+Both `src/ci-build.py` targets compile and construct checked/extracted FUZIX
+root filesystems with `ALPHASMART_WORKSPACE` pointing to an empty directory.
+The artifact staging list excludes flash images, vendor firmware, sessions and
+toolchains. CI runs only build/layout/filesystem checks; full `make check`
+continues to pass locally with separately supplied firmware and MAME.

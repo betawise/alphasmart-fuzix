@@ -19,7 +19,7 @@ def stock():
     return f
 
 def main():
-    ap=argparse.ArgumentParser();ap.add_argument('--shell',action='store_true');args=ap.parse_args()
+    ap=argparse.ArgumentParser();ap.add_argument('--shell',action='store_true');ap.add_argument('--root-only',action='store_true',help='build only the redistributable FUZIX filesystem; no vendor firmware');args=ap.parse_args()
     b=BUILD
     run('m68k-linux-gnu-as','-m68000',BASE/'src/init.S','-o',b/'init.o')
     run('m68k-linux-gnu-ld','--emit-relocs','-T',UP/'Library/elf2flt.ld',b/'init.o','-o',b/'init.elf')
@@ -47,6 +47,9 @@ def main():
     for folder,name,reference in ([('/', 'init',b/'init-shell'),('/bin','sh',UP/'Applications/V7/cmd/sh/sh'),('/etc','probe',b/'probe.txt')] if args.shell else [('/','init',b/'init')]):
         run(UP/'Standalone/ucp',fs,input=f'cd {folder}\nbput {name}\nquit\n',text=True,cwd=verify)
         assert (verify/name).read_bytes()==reference.read_bytes(),name
+    if args.root_only:
+        print('ROOT ONLY: verified FUZIX filesystem; no vendor firmware read')
+        return
     kernel=(b/'kernel.bin').read_bytes()
     assert len(kernel)<=0x20000
     run('m68k-linux-gnu-gcc','-m68000','-Os','-ffreestanding','-fno-pic','-fno-pie',

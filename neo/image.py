@@ -17,7 +17,7 @@ def stock():
     return f
 
 def main():
-    ap=argparse.ArgumentParser();ap.add_argument('--font',choices=MODES,default='medium');a=ap.parse_args()
+    ap=argparse.ArgumentParser();ap.add_argument('--font',choices=MODES,default='medium');ap.add_argument('--root-only',action='store_true',help='build only the redistributable FUZIX filesystem; no vendor firmware');a=ap.parse_args()
     run('make','-C',UP/'Standalone','-j2')
     fs=OUT/'root.img';fs.write_bytes(bytes(0x160000))
     run(UP/'Standalone/mkfs','-X',fs,'64','2816')
@@ -38,6 +38,9 @@ def main():
         result=subprocess.run([str(UP/'Standalone/ucp'),str(fs)],input=f'cd {directory}\nbput {name}\nquit\n',text=True,cwd=verify,capture_output=True,check=True)
         assert not result.stderr,result.stderr
         assert (verify/name).read_bytes()==source.read_bytes(),name
+    if a.root_only:
+        print('ROOT ONLY: verified FUZIX filesystem; no vendor firmware read')
+        return
     config=struct.pack('>IB11x',0x4e464e54,list(MODES).index(a.font))
     kernel=(OUT/'kernel.bin').read_bytes();assert len(kernel)<=0x20000
     validator='''typedef unsigned long u32;typedef unsigned char u8;

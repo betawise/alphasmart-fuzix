@@ -1,0 +1,95 @@
+name: Experimental builds
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TOOLCHAIN_CACHE: m68k-elf-gcc-12.2.0-ubuntu-24.04-v1
+
+jobs:
+  toolchain:
+    name: Original-68000 ELF toolchain
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential binutils-m68k-linux-gnu libgmp-dev libmpfr-dev libmpc-dev
+      - uses: actions/cache@v4
+        id: compiler
+        with:
+          path: toolchain/install
+          key: ${{ env.TOOLCHAIN_CACHE }}-${{ hashFiles('src/toolchain.py') }}
+      - name: Build pinned GCC 12.2.0 for original 68000
+        if: steps.compiler.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p toolchain/downloads
+          curl --fail --location --retry 3 https://ftp.gnu.org/gnu/gcc/gcc-12.2.0/gcc-12.2.0.tar.xz -o toolchain/downloads/gcc-12.2.0.tar.xz
+          python3 src/toolchain.py toolchain/downloads/gcc-12.2.0.tar.xz --jobs 2
+      - name: Verify compiler target
+        run: |
+          test "$(toolchain/install/bin/m68k-elf-gcc -dumpmachine)" = m68k-elf
+          toolchain/install/bin/m68k-elf-gcc -m68000 --version
+
+  build:
+    name: ${{ matrix.target }} kernel and root filesystem
+    needs: toolchain
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [as3000, neo]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Initialize pinned upstream from its public GitHub mirror
+        run: |
+          git submodule init
+          git config submodule.upstream/fuzix.url https://github.com/EtchedPixels/FUZIX.git
+          git submodule update --init
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential binutils-m68k-linux-gnu libgmp-dev libmpfr-dev libmpc-dev
+      - uses: actions/cache/restore@v4
+        with:
+          path: toolchain/install
+          key: ${{ env.TOOLCHAIN_CACHE }}-${{ hashFiles('src/toolchain.py') }}
+          fail-on-cache-miss: true
+      - name: Check C/assembly stack settings and patch isolation
+        run: python3 tests/check-layout.py
+      - name: Build without private firmware inputs
+        env:
+          ALPHASMART_WORKSPACE: ${{ runner.temp }}/empty-alphasmart-workspace
+          TARGET: ${{ matrix.target }}
+        run: python3 src/ci-build.py "$TARGET"
+      - name: Check upstream remains pristine
+        run: test -z "$(git -C upstream/fuzix status --porcelain)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: experimental-${{ matrix.target }}-${{ github.sha }}
+          path: build/artifacts/${{ matrix.target }}/
+          if-no-files-found: error
+          retention-days: 14
